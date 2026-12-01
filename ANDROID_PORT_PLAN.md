@@ -7,8 +7,61 @@ del XDK se implementan a nivel de API. Sin xemu, RetroArch, Winlator, Wine, Box6
 Este documento recoge el plan, la arquitectura de compilación propuesta y el registro de decisiones. La auditoría que
 lo justifica está en [`docs/android/AUDIT_PHASE_0_1.md`](docs/android/AUDIT_PHASE_0_1.md).
 
-> **Estado (2026-12-01):** Fases 0 y 1 completadas. Todo lo demás es **propuesta pendiente de tu aprobación**.
-> Nada de este documento está implementado, compilado ni probado, salvo que se diga lo contrario.
+> **Estado (2026-12-01):** Fases 0 y 1 completadas. Requisito final de instalación incorporado (sección siguiente).
+> Todo lo demás es **propuesta pendiente de tu aprobación**. Nada de este documento está implementado, compilado ni
+> probado, salvo que se diga lo contrario.
+
+---
+
+## Requisito final obligatorio: instalación como MostWanted-Android (añadido 2026-12-01)
+
+Por decisión del usuario, el producto final se instala y se usa como MostWanted-Android:
+
+| Paso del usuario | Qué hace la app |
+|---|---|
+| 1. Instalar la APK | La APK ya trae el código del juego **recompilado para arm64** (en `libmain.so`), el runtime, el renderer Vulkan, el audio, la entrada y la interfaz Android. **Ningún archivo original del juego va dentro.** |
+| 2. Seleccionar la carpeta con los datos originales de Xbox | Selector del sistema (SAF, `ACTION_OPEN_DOCUMENT_TREE`); se guarda el permiso de lectura con `takePersistableUriPermission`. |
+| 3. Esperar la validación de archivos | SHA-1 de `default.xbe` = `bb33fd9d2fd2d667df9e669dcb6b47a347bdccbb` y presencia/tamaño de los archivos necesarios (lista a obtener en la Fase 2), con progreso y errores claros. |
+| 4. Iniciar el juego | Botón *Jugar*. En los siguientes arranques se entra directamente si la carpeta sigue siendo válida. |
+
+Reglas que se derivan:
+
+- La recompilación estática (`xbe_recomp`) y la compilación ARM64 ocurren **sólo en el pipeline de build** (repo
+  privado, §4), **nunca en el teléfono**. La APK no lleva recompilador ni compilador.
+- Los datos originales quedan **fuera de la APK**, en la carpeta del usuario, con acceso de **sólo lectura**. Partidas,
+  ajustes, logs y caché de shaders van al almacenamiento propio de la app.
+- La app **recuerda la carpeta** (URI del árbol + permiso persistente). Si el permiso se revoca o la carpeta
+  desaparece o cambia, vuelve al paso 2 explicando el motivo.
+- Diferencias deliberadas con MostWanted-Android: (a) **SAF** en lugar de "acceso a todos los archivos"
+  (`MANAGE_EXTERNAL_STORAGE`) y carpeta fija; (b) como la APK contiene código derivado del ejecutable del juego, se
+  compila en el repositorio privado para tu uso personal y **no se publica** (MostWanted sí publica las suyas).
+
+### Acceso a archivos con SAF: qué necesita el motor
+
+Comprobado en el código (2026-12-01):
+
+- Archivos sueltos: el runtime del SDK fijado abre por **ruta del host** con `std::fopen`
+  (`sdk/runtime/kernel/files.cpp:425-426,463-464`).
+- Imágenes ISO: `sdk/runtime/kernel/disc.cpp` abre con `open()` y lee con `pread()` (líneas 74 y 84).
+- Black-Android (y MostWanted, que usa su host) **no usa SAF**: pide `MANAGE_EXTERNAL_STORAGE`
+  (`app/src/main/AndroidManifest.xml:19`) y busca una carpeta fija con `std::filesystem`
+  (`native/game_files.cpp:41,94-99`).
+
+Un árbol SAF entrega URIs `content://`, no rutas: **el motor necesita una adaptación**. Opciones:
+
+| Opción | Cómo funciona | Ventajas | Inconvenientes |
+|---|---|---|---|
+| **A — Capa de archivos SAF (preferida)** | Al validar, se indexa el árbol una vez (ruta relativa → URI del documento, tamaño) y se guarda el índice. El runtime abre cada archivo con `ContentResolver.openFileDescriptor(uri, "r")` (vía JNI) y trabaja con el descriptor nativo (`fdopen`/`pread`). Una ISO dentro de la carpeta usa un único descriptor en `disc.cpp`. | No copia GB; los datos siguen fuera; encaja con "recordar la carpeta" | Hay que cambiar `files.cpp` para abrir mediante una interfaz en lugar de `fopen(ruta)`; coste de IPC al abrir cada archivo (a medir) |
+| B — Importación al almacenamiento de la app | Copiar los datos una vez a `getExternalFilesDir()` | El motor sigue usando rutas POSIX | Duplica varios GB, primera copia lenta, se borra al desinstalar; contradice en parte "datos externos" |
+| C — Acceso a todos los archivos (modelo Black/MostWanted) | `MANAGE_EXTERNAL_STORAGE` + rutas | Motor sin cambios | No es SAF (incumple el requisito); permiso amplio (el plan 13.13 pide evitarlo) |
+
+**Recomendación preliminar: A, con B como reserva** si las mediciones en tu teléfono muestran que SAF es demasiado
+lento. Se decide en la Fase 4 tras un prototipo SAF dentro del APK de diagnóstico, que **no necesita archivos del
+juego** (se mide con cualquier carpeta). C sólo se usaría con tu aprobación explícita.
+
+Fases afectadas: 2 (lista de archivos para validar), 4 (decisión A/B), 5 (prototipo SAF), 6 (interfaz de archivos del
+runtime), 13 (selección, validación, persistencia, partidas), 14 (permiso revocado, carpeta movida), 16 (pruebas I-1 a
+I-8 de `TEST_PLAN.md`).
 
 ---
 
@@ -212,9 +265,11 @@ jobs:
     ├─ backend gráfico Vulkan .............. basado en Black-Android (1.1+, BC por CPU, glslang) + arreglos D3D de CoD2
     ├─ backend de audio .................... mezcla del SDK → SDL3 audio
     ├─ entrada ............................. SDL3 (mandos) + táctil
-    ├─ plataforma Android .................. archivos (SAF), ciclo de vida, logs/crash, ajustes
+    ├─ plataforma Android .................. capa de archivos SAF (descriptores), ciclo de vida, logs/crash, ajustes
     └─ host del juego ...................... src/common + src/game (hooks, menús) sin Win32
- Java: SDLActivity + importador de archivos (SAF)
+ Java: lanzador (selector SAF, permiso persistente, validación, "Jugar") + SDLActivity
+ Fuera de la APK: carpeta con los datos originales del usuario (sólo lectura)
+ Almacenamiento de la app: partidas, ajustes, logs, caché de shaders, índice de la carpeta
 ```
 
 ## 6. Alternativas consideradas
@@ -225,7 +280,9 @@ jobs:
 | Native Loader como base | Incompatible: ejecuta x86 nativo de 32 bits |
 | Emulación (xemu, Winlator, Box64, etc.) | Excluido por el objetivo |
 | Compilar en un repo público con el XBE cifrado (modelo Black-Android) | Descartado: distribuye una copia del juego y los errores del compilador pueden filtrar código generado en logs públicos |
-| Compilar el código del juego **en el teléfono** al primer arranque (como hace el port de PC) | Posible a largo plazo: permitiría un APK público sin código del juego, pero exige empaquetar clang/lld para Android (cientos de MB), horas de compilación en el teléfono y sortear las restricciones de ejecución de Android 10+. Se reevaluará en la Fase 17 |
+| Compilar el código del juego **en el teléfono** al primer arranque (como hace el port de PC) | **DESCARTADA** por el requisito final (2026-12-01): la recompilación y la compilación se hacen sólo al compilar la APK |
+| "Acceso a todos los archivos" y carpeta fija (modelo Black/MostWanted) | No se usa: el requisito exige SAF con permiso persistente (ver la sección del requisito) |
+| Importar los datos al almacenamiento de la app | Reserva, si la capa SAF resulta demasiado lenta (ver la sección del requisito) |
 | Runners Windows | Innecesarios para Android |
 | Compilar todo en Claude Code Cloud | Posible como respaldo si se permite `dl.google.com`; efímero y sin artefactos persistentes |
 
@@ -241,6 +298,11 @@ jobs:
 | D-006 | 2026-12-01 | Black-Android como referencia principal del host Android y del renderer | PROPUESTA (decidir en Fase 4) |
 | D-007 | 2026-12-01 | Flags del código generado en ARM64: `-fsigned-char -fno-strict-aliasing -ffp-contract=off` | PROPUESTA (validar en Fase 3) |
 | D-008 | 2026-12-01 | No reutilizar `src/levels/translated` del Native Loader ni XBE cifrados de terceros | ADOPTADA |
+| D-009 | 2026-12-01 | Modelo de instalación tipo MostWanted-Android: APK con el código recompilado arm64, datos originales fuera, 4 pasos del usuario | ADOPTADA (requisito del usuario) |
+| D-010 | 2026-12-01 | Recompilación y compilación sólo durante el build de la APK, nunca en el teléfono | ADOPTADA (requisito; sustituye la alternativa de compilar en el teléfono) |
+| D-011 | 2026-12-01 | SAF con permiso persistente de lectura; la app recuerda la carpeta | ADOPTADA (requisito) |
+| D-012 | 2026-12-01 | Capa de archivos SAF por descriptores (opción A), con importación (B) como reserva | PROPUESTA (decidir en Fase 4 con un prototipo) |
+| D-013 | 2026-12-01 | La APK con código del juego se compila en el repo privado y no se publica | ADOPTADA (coherente con D-004) |
 
 ## 8. Estructura de directorios propuesta
 

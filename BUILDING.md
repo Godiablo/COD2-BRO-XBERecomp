@@ -56,8 +56,11 @@ Versiones candidatas (a validar en la Fase 5): NDK `28.2.13676358` o r29, CMake 
 
   La contraseña se guarda como secreto `XBE_KEY` del repositorio privado (Settings → Secrets and variables →
   Actions). El límite de tamaño para subir archivos desde el navegador de GitHub está [POR VERIFICAR].
-- **Para jugar** hacen falta todos los datos del juego (ISO o carpetas) en el teléfono. La app los importará con el
-  selector de Android (Fase 13). Nunca se descargan de servidores externos.
+- **Para jugar** hacen falta todos los datos del juego en una carpeta del teléfono. La app la pide con el selector de
+  Android (SAF), guarda el permiso, valida los archivos y la recuerda en los siguientes arranques (requisito final,
+  `ANDROID_PORT_PLAN.md`). Los datos nunca van dentro de la APK ni se descargan de servidores externos.
+- La APK resultante **sí contiene el código del juego recompilado** (requisito final); por eso se compila sólo en el
+  repositorio privado y no se publica.
 
 ## 5. Lo que nunca se debe hacer
 

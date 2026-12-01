@@ -39,3 +39,7 @@ Las referencias T-x apuntan a `docs/android/AUDIT_PHASE_0_1.md` §4.
 | R-14 | Alcance total del proyecto (meses de trabajo) | Alta | Alto | Hitos pequeños verificables; el diagnóstico antes que el juego | Todas |
 | R-15 | Coste de CPU del audio (DSP, HRTF, I3DL2) | Media | Medio | Perfilar; calidad configurable | 8, 15 |
 | R-16 | Arte de terceros sin licencia clara (skin de Black, dibujo del mando) | Media | Bajo | No reutilizar sin permiso; arte propio | 12 |
+| R-17 | Lectura por SAF demasiado lenta (IPC al abrir archivos, indexado de muchos archivos) | Media | Medio | Prototipo y medición (I-8); índice guardado; reserva: importar los datos (opción B) | 4, 5, 13 |
+| R-18 | Pérdida del permiso persistente (revocado, carpeta movida, tarjeta SD retirada, datos de la app borrados) | Media | Bajo-medio | Comprobar al arrancar y volver al selector con mensaje (I-7) | 13, 14 |
+| R-19 | Firma de la APK distinta entre builds: una actualización obligaría a desinstalar y se perderían carpeta y partidas | Media | Alto | Clave de firma propia y fija desde la primera build privada (N-11), con copia de seguridad | 5 |
+| R-20 | Lista de archivos a validar desconocida hasta inventariar tu copia | Cierta hoy | Medio | Inventario de nombres y tamaños en la Fase 2 (N-7) | 2, 13 |

@@ -1,7 +1,7 @@
 # Plan de pruebas
 
 Tipos de prueba: **AUTOMÁTICA** (CI o sesión Cloud), **MANUAL** (en tu teléfono), **PARCIAL** (sólo una parte) y
-**NO EJECUTADA**. Ninguna prueba se marca como aprobada si no se ejecutó; cada ejecución se registra en §6 con su
+**NO EJECUTADA**. Ninguna prueba se marca como aprobada si no se ejecutó; cada ejecución se registra en §7 con su
 evidencia.
 
 > **Estado (2026-12-01):** no existe todavía nada que probar en Android. Sólo se ejecutaron comprobaciones del entorno.
@@ -58,7 +58,20 @@ No se declarará compatibilidad con ningún dispositivo ni mando que no se haya 
 exacta con las misiones de la campaña está [POR VERIFICAR] (Fases 2 y 10); la lista de misiones con estados
 (no probado / parcial / probado / bloqueado) se creará entonces.
 
-## 6. Registro de ejecuciones
+## 6. Pruebas del modelo de instalación (requisito D-009 a D-011)
+
+| Id | Prueba | Tipo previsto | Estado |
+|---|---|---|---|
+| I-1 | La APK contiene `libmain.so` arm64 con el código del juego y **ningún** archivo original del juego | AUTOMÁTICA (inspección del APK en la CI privada) | NO PROBADO |
+| I-2 | Primer arranque: pide la carpeta con el selector del sistema (SAF) | MANUAL | NO PROBADO |
+| I-3 | Validación correcta con la copia World (SHA-1 de `default.xbe` y archivos necesarios), con progreso | MANUAL | NO PROBADO |
+| I-4 | Carpeta incompleta u otra edición: rechazo con mensaje claro | MANUAL | NO PROBADO |
+| I-5 | Reiniciar la app: entra al juego sin volver a pedir la carpeta | MANUAL | NO PROBADO |
+| I-6 | Actualizar la APK (misma firma): se conservan carpeta, ajustes y partidas | MANUAL | NO PROBADO |
+| I-7 | Permiso revocado o carpeta movida/borrada: vuelve al selector explicando el motivo | MANUAL | NO PROBADO |
+| I-8 | Rendimiento de lectura por SAF (indexado y apertura), con el APK de diagnóstico y una carpeta cualquiera | MANUAL | NO PROBADO |
+
+## 7. Registro de ejecuciones
 
 | Fecha | Commit | Runner / dispositivo | Prueba | Resultado | Evidencia |
 |---|---|---|---|---|---|

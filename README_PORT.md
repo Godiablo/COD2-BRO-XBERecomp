@@ -10,6 +10,13 @@ SDL3, **sin emulación de Xbox**.
 > **Estado (2026-12-01): sólo auditoría (Fases 0 y 1).** No existe todavía ningún build Android, ni APK, ni código del
 > port. Nada se ha compilado ni probado en Android.
 
+## Modelo final (requisito obligatorio)
+
+Instalación como MostWanted-Android: **instalar la APK → elegir la carpeta con los datos originales de Xbox →
+esperar la validación → jugar**. La APK incluye el código del juego recompilado para arm64 (compilado durante el build,
+nunca en el teléfono); los datos originales quedan fuera de la APK y se leen con Android SAF, con permiso persistente,
+y la app recuerda la carpeta. Detalle en `ANDROID_PORT_PLAN.md`.
+
 ## Reglas del proyecto
 
 - Este repositorio es **público**: nunca contendrá archivos del juego (XBE, ISO, datos), código recompilado ni APKs con
