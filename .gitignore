@@ -27,3 +27,28 @@ settings.toml
 
 # Local temporary folder
 .local
+
+# --- Android port (see RISKS_AND_BLOCKERS.md): nothing from the game, nothing derived from it, no keys ---
+# game images and executables, wherever they are put (not only assets/)
+*.xbe
+*.iso
+*.xiso
+*.cso
+/iso/
+/extracted/
+# encrypted copies of game files belong only in a PRIVATE build repository, never in this public fork
+*.xbe.enc
+*.iso.enc
+# packages that may contain recompiled game code
+*.apk
+*.aab
+*.so
+# signing keys and local SDK paths
+*.jks
+*.keystore
+local.properties
+# Android / Gradle build output and fetched dependencies
+/.gradle/
+/app/build/
+/app/.cxx/
+/third_party/
